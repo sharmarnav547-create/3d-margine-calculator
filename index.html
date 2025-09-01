@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>3D Print Profit & Filament Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --main-bg: linear-gradient(135deg, #41cea4 0%, #4390ea 100%);
+      --card-bg: #fff;
+      --accent: #4390ea;
+      --text-main: #263446;
+      --input-bg: #f0f4fa;
+      --shadow: 0 2px 12px rgba(0,0,0,0.10);
+      --radius: 16px;
+    }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: 'Montserrat', sans-serif;
+      background: var(--main-bg);
+      color: var(--text-main);
+      transition: background 0.3s;
+    }
+    .container {
+      max-width: 500px;
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      margin: 3rem auto 2rem auto;
+      padding: 2rem 2rem 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    h1 { margin-top: 8px; font-weight: 700; letter-spacing: 1px;}
+    h2, h3 { margin-bottom: 10px; font-weight: 700;}
+
+    #menu {
+      position: fixed;
+      top: 1.5rem; right: 1.5rem;
+      width: 38px; height: 38px;
+      background: var(--card-bg);
+      border-radius: 50%; box-shadow: var(--shadow);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 11; transition: box-shadow 0.2s;
+    }
+    #menu:hover {box-shadow: 0 4px 16px rgba(67,144,234,0.12);}
+    .hamburger {
+      width: 26px; height: 20px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .hamburger span {
+      display: block; height: 3px; width:100%;
+      background: var(--accent); border-radius: 3px; transition: 0.25s;
+    }
+    .modal-menu {
+      display: none;
+      position: fixed;
+      top: 74px; right: 1.5rem;
+      background: var(--card-bg);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      min-width: 190px;
+      padding: 0.5rem 0;
+      z-index: 12;
+      animation: fadeIn 0.25s;
+    }
+    .modal-menu button {
+      display: block; width: 100%; text-align: left;
+      background: none; border: none; outline: none;
+      font: 500 1rem 'Montserrat', sans-serif;
+      color: var(--text-main); padding: 1rem 1.5rem;
+      cursor: pointer;
+      transition: background 0.18s;
+    }
+    .modal-menu button:hover {background: #f0f4fa; color: var(--accent); }
+
+    label { display:block; margin: 1rem 0 0.25rem 0;}
+    input, select {
+      width: 100%; font-size:1rem;
+      padding: 0.7em; border-radius: var(--radius);
+      border:1px solid #e1e6ed; background: var(--input-bg);
+      margin-bottom:0.3rem; box-sizing: border-box;
+      font-family: inherit; transition: border 0.2s;
+    }
+    input:focus, select:focus { border:1.5px solid var(--accent); }
+    button, .btn {
+      background: var(--accent); color: #fff;
+      border: none; border-radius: var(--radius);
+      padding: 0.7em 1.5em; font-family: inherit; font-size: 1rem;
+      cursor:pointer; font-weight:600;
+      box-shadow: 0 1px 4px rgba(67,144,234,0.07);
+      margin-top: 1rem; transition: background 0.2s;
+      margin-right: 8px;
+    }
+    button:last-child {margin-right: 0;}
+    .button-row {
+      display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.5rem;
+    }
+    .cost-result {
+      background: #eaf8ff;
+      color: #334761;
+      border-radius: 11px;
+      padding: 9px 18px;
+      display: inline-block;
+      margin-bottom: 1rem;
+      font-size: 1.08rem;
+      margin-top: 0.4rem;
+      box-shadow: 0 1px 2px #4390ea11;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top:1.2rem;
+      background: var(--input-bg);
+      border-radius: var(--radius);
+      overflow:hidden;
+      box-shadow: 0 2px 7px #e1e6ed2f;
+    }
+    td, th {
+      padding: 0.65em 0.6em; text-align: left;
+      font-size: 1rem; border-bottom: 1px solid #e9eef9;
+    }
+    th {font-weight: 700; background:#f8fbff;}
+
+    .modal {
+      display: none; position:fixed; top:0; left:0; width:100vw; height:100vh;
+      z-index: 14; background:rgba(34,55,102,0.17);
+      align-items:center; justify-content:center;
+    }
+    .modal-content {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:2rem 2rem; min-width:300px;
+      animation: fadeInScale 0.2s;
+    }
+    @keyframes fadeIn { from{opacity:0; } to {opacity:1;} }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(.90);}
+      to   { opacity: 1; transform: scale(1);}
+    }
+    .dashboard {
+      max-width:620px; margin:2.7rem auto;
+      background: var(--card-bg);
+      padding: 2.6rem 2rem 1.7rem; border-radius:var(--radius);
+      box-shadow: var(--shadow);
+      display:none; flex-direction:column; animation: fadeInScale 0.25s;
+    }
+    .back-btn {
+      position: absolute; top:22px; left:30px;
+      font-size: 1.8rem; color:var(--accent);
+      background: none; border: none; cursor: pointer; font-weight:700;
+      transition:color 0.2s;
+    }
+    .back-btn:hover {color:#2c587d;}
+    .profit-list {
+      list-style: none; padding:0; margin-top:30px; margin-bottom:0;
+      font-size: 1.1rem;
+    }
+    .profit-list li {
+      margin-bottom: 5px;
+      padding: 7px 14px;
+      border-radius:12px;
+      background: #eaf8ff;
+      color: #334761;
+      box-shadow: 0 1px 2px #4390ea11;
+    }
+    .year-select {
+      margin-top:10px; margin-bottom:18px;
+      font-size:1.13rem; width:auto;
+      display:inline-block; background:var(--input-bg);
+      border-radius:10px; padding:4px 18px;
+      border:1.5px solid #e1e6ed;
+    }
+    @media (max-width: 650px) {
+      .container, .dashboard { padding:1.2rem 0.7rem;}
+      .dashboard { max-width:97vw;}
+      .button-row { flex-direction: column; align-items: stretch; gap:0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Hamburger Menu -->
+  <div id="menu">
+    <div class="hamburger">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+  <!-- Popup Menu (modal-menu) -->
+  <div class="modal-menu" id="popupMenu">
+    <button onclick="openModal('filamentModal'); closeMenu()">Add Filament</button>
+    <button onclick="openProfitPage(); closeMenu()">Check Profit</button>
+  </div>
+  <!-- Main Content -->
+  <div class="container" id="mainPage">
+    <h1>3D Print Profit & Filament Tracker</h1>
+    <form id="product-form" autocomplete="off">
+      <label>Filament (grams):<input id="grams" type="number" min="1" required></label>
+      <label>Print time (min):<input id="minutes" type="number" min="1" required></label>
+      <label>Profit margin (%):<input id="profit" type="number" min="0" value="150" required></label>
+      <label>Additional Cost (₹):<input id="extra" type="number"></label>
+      <label>Filament Color:<select id="color" required></select></label>
+      <div class="button-row">
+        <button type="button" onclick="checkCost()">Check Cost</button>
+        <button type="submit">Add Order</button>
+      </div>
+      <div id="costResult" class="cost-result" style="display: none"></div>
+    </form>
+    <h2>Orders</h2>
+    <table border="0" id="orders-table">
+      <thead>
+        <tr><th>Color</th><th>Grams</th><th>Time (min)</th><th>Cost (₹)</th><th>Profit (₹)</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <h3>Filament Inventory</h3>
+    <ul id="inventory-list"></ul>
+  </div>
+
+  <!-- Filament Add Modal -->
+  <div class="modal" id="filamentModal">
+    <div class="modal-content">
+      <h3>Add Filament</h3>
+      <form id="add-filament-form">
+        <label>Choose Color:
+          <select id="pick-color" required>
+            <option value="">Select Color</option>
+            <option>White</option><option>Black</option><option>Red</option>
+            <option>Blue</option><option>Yellow</option><option>Green</option>
+            <option>Grey</option><option>Purple</option><option>Pink</option>
+            <option>Orange</option><option>Brown</option><option>Transparent</option>
+          </select>
+        </label>
+        <label>How much filament? (grams)
+          <input id="pick-grams" type="number" min="1" required>
+        </label>
+        <button type="submit">Add/Update</button>
+      </form>
+      <button class="btn" style="margin-top:22px" onclick="closeModal('filamentModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Profit Dashboard Page -->
+  <div class="dashboard" id="profitPage">
+    <button class="back-btn" onclick="showMainPage()">← Back</button>
+    <h2 style="margin-bottom:0;">Profit Dashboard</h2>
+    <div>
+      <select id="yearSelect" class="year-select"></select>
+    </div>
+    <canvas id="profitChart" height="120"></canvas>
+    <ul class="profit-list" id="monthlyProfits"></ul>
+  </div>
+
+  <script>
+    // --- App Data & State ---
+    let filament = JSON.parse(localStorage.getItem('filament') || '{}');
+    let orders = JSON.parse(localStorage.getItem('orders') || '[]');
+
+    // --- UI Component Functions ---
+    function updateColorDropdown() {
+      const colorSel = document.getElementById('color');
+      colorSel.innerHTML = '<option value="">Select color</option>';
+      for (let color of Object.keys(filament)) {
+        colorSel.innerHTML += `<option value="${color}">${color} (${filament[color]}g left)</option>`;
+      }
+    }
+    function updateInventoryList() {
+      const inv = document.getElementById('inventory-list');
+      inv.innerHTML = '';
+      for (let [color, grams] of Object.entries(filament)) {
+        inv.innerHTML += `<li><b>${color}:</b> ${grams}g left</li>`;
+      }
+    }
+    function updateOrdersTable() {
+      const tbody = document.getElementById('orders-table').querySelector('tbody');
+      tbody.innerHTML = '';
+      for (let o of orders) {
+        tbody.innerHTML += `
+        <tr>
+          <td>${o.color}</td>
+          <td>${o.grams}</td>
+          <td>${o.time}</td>
+          <td>₹${o.cost.toFixed(2)}</td>
+          <td>₹${o.profit.toFixed(2)}</td>
+        </tr>`;
+      }
+    }
+
+    function openModal(id) { document.getElementById(id).style.display = "flex";}
+    function closeModal(id) { document.getElementById(id).style.display = "none";}
+
+    document.getElementById('product-form').onsubmit = function (e) {
+      e.preventDefault();
+      let grams = +document.getElementById('grams').value;
+      let time = +document.getElementById('minutes').value;
+      let profitPct = +document.getElementById('profit').value;
+      let extra = +document.getElementById('extra').value || 0;
+      let color = document.getElementById('color').value;
+      if (!filament[color] || filament[color] < grams) {
+        alert('Not enough filament available!');
+        return;
+      }
+      let cost = grams * 2 + time * 0.1 + extra;
+      let profit = cost * (profitPct / 100);
+      let now = new Date();
+      orders.push({ color, grams, time, cost, profit, date: now.toISOString() });
+      filament[color] -= grams;
+      saveData();
+      updateColorDropdown();
+      updateInventoryList();
+      updateOrdersTable();
+      this.reset();
+      // Reset margin (UX)
+      document.getElementById('profit').value = 150;
+      hideCostResult();
+    }
+
+    document.getElementById('add-filament-form').onsubmit = function(e) {
+      e.preventDefault();
+      let color = document.getElementById('pick-color').value;
+      let grams = +document.getElementById('pick-grams').value;
+      if (!color || grams < 1) return;
+      filament[color] = (filament[color] || 0) + grams;
+      saveData();
+      updateColorDropdown();
+      updateInventoryList();
+      closeModal('filamentModal');
+      this.reset();
+    };
+
+    function saveData() {
+      localStorage.setItem('filament', JSON.stringify(filament));
+      localStorage.setItem('orders', JSON.stringify(orders));
+    }
+
+    function closeMenu() { document.getElementById('popupMenu').style.display = 'none'; }
+    document.getElementById('menu').onclick = function(){
+      let m = document.getElementById('popupMenu');
+      m.style.display = m.style.display === 'block' ? 'none' : 'block';
+    };
+    document.body.addEventListener('mousedown', function(e) {
+      let menu = document.getElementById('popupMenu');
+      let ham = document.getElementById('menu');
+      if (!menu.contains(e.target) && !ham.contains(e.target)) menu.style.display='none';
+    });
+
+    function openProfitPage() {
+      document.getElementById('mainPage').style.display = 'none';
+      document.getElementById('profitPage').style.display = 'flex';
+      renderProfitDashboard();
+    }
+    function showMainPage() {
+      document.getElementById('mainPage').style.display = 'block';
+      document.getElementById('profitPage').style.display = 'none';
+    }
+
+    function getOrderYears() {
+      let ys = orders.map(o => (o.date||"").slice(0,4)).filter(y=>y).map(Number);
+      ys.push(new Date().getFullYear());
+      return Array.from(new Set(ys)).sort((a,b)=>b-a);
+    }
+    function renderProfitDashboard() {
+      let years = getOrderYears();
+      let yearSel = document.getElementById('yearSelect');
+      yearSel.innerHTML = '';
+      years.forEach(y=>{ yearSel.innerHTML += `<option value="${y}">${y}</option>`; });
+      yearSel.value = years[0];
+      renderProfitGraph(years[0]);
+      yearSel.onchange = ()=>renderProfitGraph(yearSel.value);
+    }
+    function renderProfitGraph(year) {
+      year = +year;
+      let profs = Array(12).fill(0);
+      orders.forEach(o=>{
+        let d = o.date ? new Date(o.date) : null;
+        if (d && d.getFullYear() === year) {
+          profs[d.getMonth()] += o.profit || 0;
+        }
+      });
+      let ctx = document.getElementById('profitChart').getContext('2d');
+      if(window.myChart) window.myChart.destroy();
+      window.myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Jan','Feb','Mar','Apr','May','Jun',
+                   'Jul','Aug','Sep','Oct','Nov','Dec'],
+          datasets: [{
+            label: 'Profit (₹)',
+            data: profs.map(p=>+p.toFixed(2)),
+            backgroundColor: '#4390eaCC',
+            borderRadius: 10,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          plugins: {
+            legend: {display:false},
+            title: {display: false}
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {color:'#344464', font:{size:15}},
+              grid: {color:'#e4eaf5'}
+            },
+            x: {
+              ticks: {font:{size:15}, color:'#344464'}
+            }
+          }
+        }
+      });
+      let months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      let ul = document.getElementById('monthlyProfits');
+      ul.innerHTML = '';
+      profs.forEach((p,i)=>{
+        ul.innerHTML += `<li>${months[i]}: <b>₹${p.toFixed(2)}</b></li>`;
+      });
+    }
+
+    // --- Check Cost Logic ---
+    function checkCost() {
+      let grams = +document.getElementById('grams').value;
+      let time = +document.getElementById('minutes').value;
+      let profitPct = +document.getElementById('profit').value;
+      let extra = +document.getElementById('extra').value || 0;
+      let color = document.getElementById('color').value;
+      if (!grams || !time || !color) {
+        showCostResult("Please fill in all details to check cost.");
+        return;
+      }
+      if (!filament[color] || filament[color] < grams) {
+        showCostResult("Not enough filament available for this color!");
+        return;
+      }
+      let cost = grams * 2 + time * 0.1 + extra;
+      let profit = cost * (profitPct / 100);
+      showCostResult(
+        `Cost: <b>₹${cost.toFixed(2)}</b> &ensp; &bull; &ensp; Expected Profit: <b>₹${profit.toFixed(2)}</b>`
+      );
+    }
+    function showCostResult(msg) {
+      let el = document.getElementById('costResult');
+      el.innerHTML = msg;
+      el.style.display = 'block';
+    }
+    function hideCostResult() {
+      let el = document.getElementById('costResult');
+      el.innerHTML = '';
+      el.style.display = 'none';
+    }
+
+    updateColorDropdown();
+    updateInventoryList();
+    updateOrdersTable();
+  </script>
+</body>
+</html>
